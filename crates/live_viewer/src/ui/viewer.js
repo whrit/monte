@@ -1049,9 +1049,14 @@ function renderWalletRisk(strategy) {
 }
 
 function renderWallet(wallet) {
-  if (!wallet || !/^0x[0-9a-fA-F]{40}$/.test(wallet.address || "")) {
+  const address = wallet && typeof wallet.address === "string" ? wallet.address.trim() : "";
+  if (!address) {
     return '<div class="wallet-risk muted">Wallet information unavailable</div>';
   }
+  const isEvmAddress = /^0x[0-9a-fA-F]{40}$/.test(address);
+  const addressHtml = isEvmAddress
+    ? `<a class="wallet-address" href="https://monadscan.com/address/${address}" target="_blank" rel="noopener noreferrer">${address}</a>`
+    : `<span class="wallet-address">${escapeHtml(address)}</span>`;
   const sampled = Number(wallet.updated_unix_ms);
   const stale = !sampled || currentViewerUnixMs() - sampled > 90000;
   const unavailable = Boolean(wallet.error) || stale;
@@ -1061,7 +1066,7 @@ function renderWallet(wallet) {
   </div>`).join("");
   return `<div class="wallet-risk">
     <div class="metric"><span class="metric-label">Wallet${wallet.instrument ? " · " + escapeHtml(wallet.instrument) : ""}</span>
-      <a class="wallet-address" href="https://monadscan.com/address/${wallet.address}" target="_blank" rel="noopener noreferrer">${wallet.address}</a>
+      ${addressHtml}
     </div>
     ${balances}
     ${wallet.deposit_value ? `<div class="metric">
