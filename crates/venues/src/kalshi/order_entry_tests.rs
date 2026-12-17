@@ -1316,3 +1316,113 @@ fn reconnect_recovers_a_missed_fill_when_rest_reads_lag_together() {
         venue.check_health().unwrap();
     }
 }
+
+fn btc_perp_rules() -> super::units::KalshiMarketRules {
+    super::units::KalshiMarketRules {
+        category: KalshiCategory::Perp,
+        ticker: "KXBTCPERP".to_owned(),
+        contract_size: 0.0001,
+        min_tick_ticks: 1,
+        price_bands: Vec::new(),
+        min_qty_lots: 100,
+        qty_step_lots: 1,
+        fractional_trading_enabled: true,
+        exchange_index: Some(0),
+        market_version: None,
+    }
+}
+
+#[test]
+fn late_user_order_after_post_only_reject_does_not_emit_accepted() {
+    use super::orders::{KalshiOrderTracker, WsUserOrderMsg};
+
+    let mut tracker = KalshiOrderTracker::new(btc_perp_rules(), "test".to_owned(), 0);
+    let submit = make_submit("p1", "KALSHI.PERP.BTCUSDP", Side::Buy, 45851.0, 0.0001, true);
+    let prepared = tracker.prepare_submit(&submit).unwrap();
+
+    let rej = tracker.on_submit_rejected(
+        &submit.internal_order_id,
+        RejectReason::PostOnlyWouldCross("post only cross".into()),
+        1_000,
+    );
+    assert!(matches!(
+        rej.as_ref().map(|e| &e.event),
+        Some(OrderEvent::Rejected {
+            reason: RejectReason::PostOnlyWouldCross(_),
+            ..
+        })
+    ));
+
+    // Late Margin `user_orders` WS echo for the rejected client_order_id must
+    // be ignored rather than emitting `Accepted` on an already-Rejected order.
+    let late = tracker.on_ws_user_order(
+        &WsUserOrderMsg {
+            order_id: "oid-rejected-1",
+            client_order_id: Some(&prepared.client_order_id),
+            ticker: Some("KXBTCPERP"),
+            market_ticker: None,
+            status: None,
+            last_update_reason: Some("PostOnlyCancel"),
+            remaining_count: Some("0.00"),
+            remaining_count_fp: None,
+            fill_count: Some("0.00"),
+            fill_count_fp: None,
+            created_ts_ms: Some(1_000),
+            last_updated_ts_ms: Some(1_139),
+            subaccount: Some(0),
+        },
+        2_000,
+    );
+    assert!(
+        late.is_empty(),
+        "expected no events after submit reject, got {late:?}"
+    );
+}
+
+#[test]
+fn submit_reject_after_ws_terminal_cancel_does_not_emit_rejected() {
+    use super::orders::{KalshiOrderTracker, WsUserOrderMsg};
+
+    let mut tracker = KalshiOrderTracker::new(btc_perp_rules(), "test".to_owned(), 0);
+    let submit = make_submit("p1", "KALSHI.PERP.BTCUSDP", Side::Buy, 45851.0, 0.0001, true);
+    let prepared = tracker.prepare_submit(&submit).unwrap();
+
+    let ws_events = tracker.on_ws_user_order(
+        &WsUserOrderMsg {
+            order_id: "oid-ws-first",
+            client_order_id: Some(&prepared.client_order_id),
+            ticker: Some("KXBTCPERP"),
+            market_ticker: None,
+            status: None,
+            last_update_reason: Some("PostOnlyCancel"),
+            remaining_count: Some("0.00"),
+            remaining_count_fp: None,
+            fill_count: Some("0.00"),
+            fill_count_fp: None,
+            created_ts_ms: Some(1_000),
+            last_updated_ts_ms: Some(1_005),
+            subaccount: Some(0),
+        },
+        1_005,
+    );
+    assert!(matches!(
+        ws_events
+            .iter()
+            .map(|e| &e.event)
+            .collect::<Vec<_>>()
+            .as_slice(),
+        [OrderEvent::Accepted { .. }, OrderEvent::Expired { .. }]
+    ));
+
+    // Late REST HTTP 400 arriving after WS already finalized the order must not
+    // emit `Rejected` on an already-Expired order.
+    let late_rej = tracker.on_submit_rejected(
+        &submit.internal_order_id,
+        RejectReason::PostOnlyWouldCross("post only cross".into()),
+        1_020,
+    );
+    assert!(
+        late_rej.is_none(),
+        "expected None after WS terminal cancel, got {late_rej:?}"
+    );
+}

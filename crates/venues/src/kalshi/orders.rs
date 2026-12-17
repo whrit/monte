@@ -311,6 +311,9 @@ impl KalshiOrderTracker {
         let Some(order) = self.orders.get_mut(internal_id) else {
             return events;
         };
+        if order.terminal_at.is_some() {
+            return events;
+        }
         order.venue_order_id = Some(resp.order_id.clone());
         self.by_venue_id
             .insert(resp.order_id.clone(), internal_id.clone());
@@ -342,21 +345,29 @@ impl KalshiOrderTracker {
     }
 
     /// Apply a definitive submit rejection from REST.
+    ///
+    /// Returns `None` if the order was already acknowledged or finalized (for
+    /// example, if a `user_orders` WebSocket cancel frame arrived before the
+    /// REST HTTP 400 reply).
     pub fn on_submit_rejected(
         &mut self,
         internal_id: &InternalOrderId,
         reason: RejectReason,
         now: Timestamp,
-    ) -> VenueEvent {
+    ) -> Option<VenueEvent> {
         if let Some(order) = self.orders.get_mut(internal_id) {
+            if order.acked || order.terminal_at.is_some() {
+                order.terminal_at.get_or_insert(now);
+                return None;
+            }
             order.terminal_at = Some(now);
         }
-        Stamp::Local(now).event(OrderEvent::Rejected {
+        Some(Stamp::Local(now).event(OrderEvent::Rejected {
             internal_order_id: internal_id.clone(),
             reason,
             timestamp: now,
             transaction_hash: None,
-        })
+        }))
     }
 
     /// Validate a `CancelOrderRequest` and return the venue order ID to cancel.
@@ -820,6 +831,13 @@ impl KalshiOrderTracker {
         let Some(order) = self.orders.get_mut(&internal_id) else {
             return events;
         };
+        if order.terminal_at.is_some() {
+            // Definitively rejected, canceled, or completed orders remain in
+            // `self.orders` for delayed-fill retention; late `user_orders`
+            // frames (such as a Margin post-only cancel arriving after REST
+            // HTTP 400) must not emit `Accepted` or another terminal event.
+            return events;
+        }
         if order.venue_order_id.is_none() {
             order.venue_order_id = Some(msg.order_id.to_owned());
             self.by_venue_id

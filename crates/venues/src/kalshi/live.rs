@@ -549,10 +549,12 @@ async fn handle_command(
                 }
                 Err(err) => {
                     let reason = classify_kalshi_error(&err);
-                    let ev = state
+                    if let Some(ev) = state
                         .tracker
-                        .on_submit_rejected(&internal_id, reason, event_ts);
-                    output.emit(ev);
+                        .on_submit_rejected(&internal_id, reason, event_ts)
+                    {
+                        output.emit(ev);
+                    }
                 }
             }
             None
