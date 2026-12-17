@@ -30,9 +30,12 @@ use std::collections::BTreeMap;
 ///   trades lag in bursts with earlier match times, so monotonic clamping
 ///   pushes late trades forward to the book message before them, matching as
 ///   on receive time.
-/// - **Kalshi:** carries `ts_ms` on orderbook deltas and trades (and
-///   `sending_ts_ms` on snapshots), deferred until multi-hour live recordings
-///   characterize clock stability across `orderbook_delta` and `trade`.
+/// - **Kalshi:** carries millisecond `ts_ms` on orderbook deltas and trades
+///   (and `sending_ts_ms` on snapshots), but live Prod recordings (2026-12-17)
+///   showed non-monotonic `venue_ts` regressions during busy bursts (985
+///   regressions up to 305 ms on `KXBTC15M`, 39 up to 3 ms on Perps) while
+///   median delivery lag stayed steady (~7 ms Event, ~16 ms Perp from NYC), so
+///   receive time remains the common clock.
 /// - **Kraken:** its recordings' delay runs negative and drifts by tens of
 ///   milliseconds within an hour, so its venue time disagrees with our clock.
 /// - **KuCoin:** ~9.9% of futures trades arrive after an OBU book message

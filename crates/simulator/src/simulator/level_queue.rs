@@ -82,14 +82,20 @@ impl QueueModel {
                 crossing_spares_canceling: true,
             })),
             SourceExchange::Univ3 | SourceExchange::Univ4 => Some(Self::Clmm),
-            // ATLAS, Based, CDC, Kalshi, KuCoin, Slipstream (no order-entry adapter yet,
+            // Measured 2026-12-17 on live Prod Kalshi Event (KXBTC15M, KXETH15M,
+            // KXSOL15M; 37,859 matched trades) and Perp (KXBTCPERP, KXETHPERP,
+            // KXSOLPERP; 2,570 matched trades) recordings: >99.3% of trades share
+            // the exact millisecond `venue_timestamp` as their `orderbook_delta`,
+            // and the book leads 37–46% of Event trades (p95 7.5–18.7 ms, p99
+            // 16.8–47.0 ms) and 63–79% of Perp trades (p95 10.4–37.6 ms).
+            SourceExchange::Kalshi => levels(false, KALSHI_BOOK_LEAD_NS),
+            // ATLAS, Based, CDC, KuCoin, Slipstream (no order-entry adapter yet,
             // and QueueModel::Clmm assumes a static fee rate whereas Slipstream
             // fees are dynamic), Travix, and Upbit have no simulator queue model
             // until their measurements or adapters are established.
             SourceExchange::Atlas
             | SourceExchange::Based
             | SourceExchange::Cdc
-            | SourceExchange::Kalshi
             | SourceExchange::Kucoin
             | SourceExchange::Pendle
             | SourceExchange::Slipstream
@@ -101,6 +107,9 @@ impl QueueModel {
     }
 }
 
+/// Kalshi's book leads 37–46% of Event trades (p95 7.5–18.7 ms, p99 16.8–47.0 ms)
+/// and 63–79% of Perp trades (p95 10.4–37.6 ms); 50 ms covers p95+ on both.
+const KALSHI_BOOK_LEAD_NS: Timestamp = 50 * NS_PER_MS;
 /// Hyperliquid sends a block's book image about a tenth of a millisecond
 /// before that block's trades, so 5 ms covers the lead with room to spare.
 const HYPERLIQUID_BOOK_LEAD_NS: Timestamp = 5 * NS_PER_MS;

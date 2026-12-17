@@ -6,13 +6,13 @@ Live-only incremental L2 order book and real-time public trade stream for Kalshi
 | --- | --- |
 | **Products & IDs** | Binary event markets (`KALSHI.<TICKER>`, e.g. `KALSHI.KXBTC-26DEC31-T100000`) and perpetuals (`KALSHI.PERP.<BASE><QUOTE>P`, e.g. `KALSHI.PERP.BTCUSDP`, `KALSHI.PERP.EURUSDP`, `KALSHI.PERP.BRENTUSDP`) |
 | **Book** | Initial full snapshot (`orderbook_snapshot`) + signed contract deltas (`orderbook_delta`) + 1-minute UTC book images; `caps_book_depth = false` |
-| **Trades vs. book** | **Unmeasured** (`trades_lead_the_book = false` until measured on a live recording) |
+| **Trades vs. book** | **Book usually first** (Event 37–46% book-first, p99 ≤ 47 ms; Perp 63–79% book-first, p95 ≤ 38 ms; `trades_lead_the_book = false`) |
 | **Per-event updates** | **Yes** — `orderbook_delta` emits per-level signed changes and `trade` emits individual match prints. |
 | **Same-event correlation** | **Partial** — `sourceSequence` (`seq`) is per-subscription (`sid`) monotonic, and event book messages carry `exchangeClock` (`clock`), while `trade` archives `tradeId` and `isBlockTrade`, but no match ID joins a trade print to its book delta. |
-| **Venue time ⇒ distinct event** | **Unmeasured** — `supports_venue_time` is `false` until live recordings confirm clock monotonicity and skew. |
+| **Venue time ⇒ distinct event** | **No** — Event bursts show `venue_ts` regressions up to 305 ms (Perps up to 3 ms) while median delivery lag stays steady (~7 ms Event, ~16 ms Perp from NYC); `supports_venue_time: false`. |
 | **Clock** | Replay on `receivedTimestampNs`; event/perp `ts_ms` (or `sending_ts_ms`) is archived in `timestampNs` (`venue_timestamp_ns`); `supports_venue_time`: **no** |
 | **Seeding & backfill** | Seeds on the first `orderbook_snapshot` (`feed_waits_for_a_snapshot = true`); **live-only** (no backfill) |
-| **Simulation & trading** | **Not yet simulatable** (`QueueModel::for_instrument` returns `None` until live recordings calibrate book-vs-trade lead) · [Kalshi Order Entry](../order-entry/kalshi.md) |
+| **Simulation & trading** | **Simulatable** (`QueueModel::Levels`, 50 ms book lead for both Events and Perps; supply explicit `fees_bps`) · [Kalshi Order Entry](../order-entry/kalshi.md) |
 | **Units** | Base units (`BASE_UNIT_VENUES`): event markets use `contract_size = 1.0`; perp/margin markets archive raw wire contract prices/sizes in Avro and normalize to 1 base unit (`price / contract_size`, `size * contract_size`) per segment on replay and on live NATS publish |
 | **Config hot-reload** | No — restart the category recorder to pick up new tickers |
 
@@ -48,7 +48,7 @@ Live-only incremental L2 order book and real-time public trade stream for Kalshi
 
 - **Event trades (`trade`):** carry `trade_id`, `yes_price_dollars`, `count_fp`, `taker_book_side` (`"bid"` / `"ask"`) or `taker_side` (`"yes"` / `"no"`), `is_block_trade`, and `ts_ms` / `ts`.
 - **Perp trades (`trade`):** carry `trade_id`, `price`, `count`, `taker_side` (`"bid"` / `"ask"` / `"buy"` / `"sell"`), `is_block_trade`, and `ts_ms`.
-- **Book vs. trades & simulation:** `trades_lead_the_book` is `false` and `QueueModel::for_instrument` returns `None` until live recordings are collected and measured.
+- **Book vs. trades & simulation:** `trades_lead_the_book` is `false`. Live Prod recordings on 2026-12-17 across 37,859 Event trades (`KXBTC15M`, `KXETH15M`, `KXSOL15M`) and 2,570 Perp trades (`KXBTCPERP`, `KXETHPERP`, `KXSOLPERP`) showed >99.3% sharing the exact millisecond `venue_timestamp` as their `orderbook_delta`, with book-first arrival on 37–46% of Event trades (p99 ≤ 47 ms) and 63–79% of Perp trades (p95 ≤ 38 ms). `QueueModel::for_instrument` enables `QueueModel::Levels` with a 50 ms book lead for all `KALSHI.*` instruments (see [Level-Venue Measurements](../../concepts/simulator-fill-model/level-venue-measurements.md#kalshi-event-and-perpetual)).
 
 ### Clock and latency
 

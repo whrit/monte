@@ -37,7 +37,9 @@ refresh immediately from the cleaned `Feed`.
 - **Leave disabled** for `COINBASE`, `EXTENDED` (see
   [Extended](../venues/market-data/extended.md#trades-and-book-alignment)),
   `GATE` (see [Gate](../venues/market-data/gate.md#trades-and-book-alignment)),
-  `HYPERLIQUID`, `KUCOIN` (see
+  `HYPERLIQUID`, `KALSHI` (live Prod recordings across 37,859 Event trades and
+  2,570 Perp trades showed book-first arrival on 37–79% of trades; see
+  [Kalshi](../venues/market-data/kalshi.md#trades-and-book-alignment)), `KUCOIN` (see
   [KuCoin](../venues/market-data/kucoin.md#trades-and-book-alignment)),
   `POLYMARKET` (see [Polymarket](#polymarket)), `TRAVIX` (unmeasured pending live
   production volume), and `UPBIT` (see [Upbit](#upbit)), where the observed

@@ -1074,6 +1074,40 @@ mod tests {
         let spec = SimulationSpec::from_path(&simulation_path);
         std::fs::remove_dir_all(dir).unwrap();
         assert!(spec.is_ok(), "Polymarket simulator spec failed: {spec:?}");
+
+        // Kalshi Event and Perp have no single flat default fee, so simulation requires explicit fees_bps.
+        for kalshi_inst in ["KALSHI.PERP.BTCUSDP", "KALSHI.KXBTC15M-26DEC171600-00"] {
+            let dir = test_dir("kalshi-simulator-venue");
+            let strategy_path = dir.join("strategy.json");
+            let simulation_path = dir.join("simulation.json");
+            std::fs::write(&strategy_path, minimal_strategy_json()).unwrap();
+            std::fs::write(
+                &simulation_path,
+                format!(
+                    r#"{{
+              "strategy_path": "strategy.json",
+              "market_data_root": "/data/market_data",
+              "instruments": ["KURU1.MONUSDC", "{kalshi_inst}"],
+              "start_ns": 1,
+              "end_ns": 2,
+              "default_tick_size": 0.01,
+              "fees_bps": {{"{kalshi_inst}": {{"maker": 0, "taker": 5}}}},
+              "simulators": [
+                {{"instrument": "KURU1.MONUSDC"}},
+                {{"instrument": "{kalshi_inst}"}}
+              ],
+              "output": {{
+                "actions_csv": "actions.csv",
+                "responses_csv": "responses.csv"
+              }}
+            }}"#
+                ),
+            )
+            .unwrap();
+            let spec = SimulationSpec::from_path(&simulation_path);
+            std::fs::remove_dir_all(dir).unwrap();
+            assert!(spec.is_ok(), "Kalshi simulator spec failed for {kalshi_inst}: {spec:?}");
+        }
     }
 
     #[test]

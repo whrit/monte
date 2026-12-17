@@ -26,6 +26,7 @@ Each venue's book messages and book lead are set in
 | Extended (spot, perpetual) | Changes (100 ms full + 10 ms BBO) | Mixed (7/9 trades first, 2/9 book first up to 3.2 ms) | 5 ms |
 | Gate (spot, perpetual) | Changes every 20 ms | Mixed; book leads in bursts | 200 ms |
 | Hyperliquid | Image of 20 levels a side | Book first | 5 ms |
+| Kalshi (event, perpetual) | Changes (`orderbook_delta`) | Book usually first (Event 37–46%, p99 ≤ 47 ms; Perp 63–79%, p95 ≤ 38 ms) | 50 ms |
 | Kraken (spot) | Changes | Trades first | none |
 | Lighter | Changes | Trades first | none |
 | OKX (spot, swap) | Changes every 100 ms | Trades first | none |
@@ -188,6 +189,37 @@ Each venue's book messages and book lead are set in
   before that block's trades, for all 205 matched BTC trades.
 - **Depth.** 20 levels a side, in whole dollars on BTC.
 - **Book lead:** 5 ms.
+
+### Kalshi (event and perpetual)
+
+- **Book usually first (mixed near zero lag).** Measured on live Prod recordings
+  on 2026-12-17 across both categories (zero crossed snapshots; >99.3% of
+  trades share the exact millisecond `venue_timestamp` as their matching
+  `orderbook_delta`):
+  - **Events (5 min, 20:53–20:58 UTC, 37,859 matched trades):**
+    - `KALSHI.KXBTC15M-26DEC171600-00` (31,472 trades / 430,577 level updates):
+      11,591 book-first (36.8%), 9,802 same-packet (31.1%), 10,079 trade-first
+      (32.0%); book lead p50 = 0.16 ms, p95 = 7.47 ms, p99 = 16.75 ms.
+    - `KALSHI.KXETH15M-26DEC171600-00` (3,326 trades / 131,822 level updates):
+      1,533 book-first (46.1%), 1,387 same-packet (41.7%), 406 trade-first
+      (12.2%); book lead p50 = 0.84 ms, p95 = 18.68 ms, p99 = 46.98 ms.
+    - `KALSHI.KXSOL15M-26DEC171600-00` (3,061 trades / 130,801 level updates):
+      1,373 book-first (44.9%), 1,364 same-packet (44.6%), 324 trade-first
+      (10.6%); book lead p50 = 0.38 ms, p95 = 12.21 ms, p99 = 36.26 ms.
+  - **Perpetuals (15 min, 19:00–19:15 UTC from NYC, 2,570 trades):**
+    - `KALSHI.PERP.BTCUSDP` (1,120/1,120 matched / 303,871 level updates):
+      843 book-first (75.3%), 153 same-packet (13.7%), 124 trade-first (11.1%);
+      book lead p50 = 0.74 ms, p90 = 19.92 ms, p95 = 37.55 ms.
+    - `KALSHI.PERP.ETHUSDP` (1,203/1,203 matched / 149,414 level updates):
+      953 book-first (79.2%), 149 same-packet (12.4%), 101 trade-first (8.4%);
+      book lead p50 = 0.78 ms, p90 = 3.64 ms, p95 = 10.36 ms.
+    - `KALSHI.PERP.SOLUSDP` (245/247 matched / 51,751 level updates):
+      155 book-first (63.3%), 69 same-packet (28.2%), 21 trade-first (8.6%);
+      book lead p50 = 0.58 ms, p90 = 4.68 ms, p95 = 26.60 ms.
+- **Live book cleaning:** `trades_lead_the_book` stays `false` on the Engine
+  because the book frequently leads trades on both Events and Perps.
+- **Depth.** Uncapped incremental book (`orderbook_delta`) + 1-minute snapshots.
+- **Book lead:** 50 ms (`KALSHI.*`, covering p99 on Events and p95+ on Perps).
 
 ### Polymarket
 
