@@ -4,6 +4,7 @@ const { canonicalInstrumentId, canonicalVenue, storedVenues } = require("./venue
 
 const crypto = require("crypto");
 const { cachedCatalogValue, invalidateCatalogCache } = require("./coverage-cache");
+const { createDatabaseQuery } = require("./database-query");
 
 // Each colo records its own copy of a market, under its own prefixes and
 // with its own rows in the segment index; coverage shows one colo at a time.
@@ -337,12 +338,7 @@ async function loadCoverageFromBucket(config, startNs, endNs, fetchImpl, { excha
 }
 
 async function createNeonQuery(databaseUrl) {
-  const { neon } = await import("@neondatabase/serverless");
-  const sql = neon(databaseUrl, { fullResults: true });
-  return async (queryText, params = []) => {
-    const result = await sql.query(queryText, params);
-    return result.rows || result;
-  };
+  return createDatabaseQuery(databaseUrl);
 }
 
 // Loads a summary's periods by default: each stream's contiguous segments

@@ -1,6 +1,7 @@
 "use strict";
 
 const { canonicalInstrumentId, storedInstrumentIds } = require("./venue-names");
+const { createDatabaseQuery } = require("./database-query");
 
 const PROFILED_KURU_INSTRUMENTS = ["KURU1.CBBTCUSDC", "KURU1.MONUSDC", "KURU1.WETHUSDC", "KURU1.XAUT0USDC"];
 const DEFAULT_TABLE_NAME = "hourly_market_stats";
@@ -82,12 +83,7 @@ function buildHourlyStatsConfigFromEnv(env) {
 }
 
 async function createNeonQuery(databaseUrl) {
-  const { neon } = await import("@neondatabase/serverless");
-  const sql = neon(databaseUrl, { fullResults: true });
-  return async (queryText, params = []) => {
-    const result = await sql.query(queryText, params);
-    return result.rows || result;
-  };
+  return createDatabaseQuery(databaseUrl);
 }
 
 async function loadHourlyStats({
