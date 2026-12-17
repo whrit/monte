@@ -452,7 +452,7 @@ class DeploymentHostsTests(unittest.TestCase):
         ):
             self.assertTrue(
                 actions[description].argv[-1].endswith(
-                    f"; status=$?; rm -f {stage}/{name}; exit $status"
+                    f"; rc=$?; rm -f {stage}/{name}; exit $rc"
                 ),
                 description,
             )
@@ -464,7 +464,7 @@ class DeploymentHostsTests(unittest.TestCase):
 
         install = actions["install systemd services"].argv[-1]
         self.assertTrue(install.startswith(f"((chown -R root:root {stage}) && "))
-        self.assertTrue(install.endswith(f"; status=$?; rm -rf {stage}; exit $status"))
+        self.assertTrue(install.endswith(f"; rc=$?; rm -rf {stage}; exit $rc"))
         self.assertIn(
             f"test -f /etc/monte/monte.env || install -m 0600 -o root -g root "
             f"{stage}/bundle/etc/monte.env.example /etc/monte/monte.env",
@@ -692,7 +692,7 @@ class DeploymentHostsTests(unittest.TestCase):
         )
         self.assertRegex(
             plan.actions[4].argv[-1],
-            r"; status=\$\?; rm -rf /tmp/monte-deploy-[0-9a-f]{32}; exit \$status$",
+            r"; rc=\$\?; rm -rf /tmp/monte-deploy-[0-9a-f]{32}; exit \$rc$",
         )
         commands = "\n".join(" ".join(action.argv) for action in plan.actions)
         self.assertNotIn("nats", commands)
@@ -880,7 +880,7 @@ class DeploymentHostsTests(unittest.TestCase):
             "sudo chown root:root /etc/monte/monte.env && sudo chmod 0600 /etc/monte/monte.env",
             install,
         )
-        self.assertRegex(install, r"; sudo rm -rf /tmp/monte-deploy-[0-9a-f]{32}; exit \$status$")
+        self.assertRegex(install, r"; sudo rm -rf /tmp/monte-deploy-[0-9a-f]{32}; exit \$rc$")
 
         bootstrap_host = HostDeployConfig.from_dict(
             {

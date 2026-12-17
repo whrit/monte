@@ -53,7 +53,7 @@ class SubprocessHelpersTest(unittest.TestCase):
     def test_with_cleanup_preserves_status(self) -> None:
         self.assertEqual(
             with_cleanup("do_work", "rm -rf /tmp/stage"),
-            "(do_work); status=$?; rm -rf /tmp/stage; exit $status",
+            "(do_work); rc=$?; rm -rf /tmp/stage; exit $rc",
         )
 
     def test_run_labelled_passes_env_and_cwd_and_reports_errors(self) -> None:

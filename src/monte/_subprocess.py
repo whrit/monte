@@ -48,8 +48,12 @@ def join_remote_commands_in_dir(directory: str, commands: Sequence[str]) -> str:
 
 
 def with_cleanup(command: str, cleanup: str) -> str:
-    """Run `cleanup` whether or not `command` succeeds, keeping its status."""
-    return f"({command}); status=$?; {cleanup}; exit $status"
+    """Run `cleanup` whether or not `command` succeeds, keeping its exit code.
+
+    Uses `rc` rather than `status` because `status` is a read-only special
+    variable in zsh (when the SSH user's login shell is zsh).
+    """
+    return f"({command}); rc=$?; {cleanup}; exit $rc"
 
 
 def ssh_argv(

@@ -137,12 +137,12 @@ class ReleaseShipPlanTests(unittest.TestCase):
         install = plan.actions[4].argv
         self.assertEqual(install[:4], ("ssh", "-p", "2222", "root@prod-a.example"))
         self.assertTrue(
-            install[-1].endswith("; status=$?; rm -rf /tmp/monte-deploy-test; exit $status")
+            install[-1].endswith("; rc=$?; rm -rf /tmp/monte-deploy-test; exit $rc")
         )
         # The service user cannot open the SSH user's directory, so it reads
         # the bundle on stdin.
         as_service_user, redirect = (
-            install[-1].split("; status=$?", 1)[0].removeprefix("(").removesuffix(")")
+            install[-1].split("; rc=$?", 1)[0].removeprefix("(").removesuffix(")")
             .rsplit(" < ", 1)
         )
         self.assertEqual(redirect, "/tmp/monte-deploy-test/release.tar.gz")
@@ -163,7 +163,7 @@ class ReleaseShipPlanTests(unittest.TestCase):
         # Each target checks the bundle against its own configured branch.
         self.assertEqual(
             _service_user_command(
-                plan.actions[7].argv[-1].split("; status=$?", 1)[0]
+                plan.actions[7].argv[-1].split("; rc=$?", 1)[0]
                 .removeprefix("(").removesuffix(")").rsplit(" < ", 1)[0]
             ),
             "cd /srv/monte && " + install_bundle_script("release"),
